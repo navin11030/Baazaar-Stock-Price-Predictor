@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Bazaar AI — Indian Stock Predictor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Mono:wght@300;400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="bazaar-styles.css">
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="logo-block">
+      <span class="logo-main">&#2348;&#2366;&#2364;&#2366;&#2352; AI</span>
+      <span class="logo-sub">Indian Stock Predictor · NSE/BSE</span>
+    </div>
+    <div class="ticker-strip" id="ticker">
+      SENSEX &nbsp;·&nbsp; NIFTY 50 &nbsp;·&nbsp; NIFTY BANK &nbsp;·&nbsp; BSE 500 &nbsp;·&nbsp; MIDCAP
+    </div>
+  </header>
+
+  <!-- Search Bar -->
+  <div class="search-section">
+    <span class="search-label">Symbol</span>
+    <div class="input-group">
+      <input class="sym-input" id="symInput" type="text" placeholder="e.g. RELIANCE.NS" value="RELIANCE.NS"/>
+      <select class="param-select" id="daysSelect" title="History (days)">
+        <option value="30">30 days</option>
+        <option value="60">60 days</option>
+        <option value="90" selected>90 days</option>
+        <option value="180">180 days</option>
+        <option value="365">365 days</option>
+      </select>
+      <select class="param-select" id="horizonSelect" title="Forecast horizon">
+        <option value="7">7d forecast</option>
+        <option value="15" selected>15d forecast</option>
+        <option value="30">30d forecast</option>
+      </select>
+    </div>
+    <button class="btn-fetch" id="fetchBtn" onclick="fetchStock()">Analyse &#8594;</button>
+    <div class="quick-chips">
+      <button class="chip" onclick="quickLoad('RELIANCE.NS')">RELIANCE</button>
+      <button class="chip" onclick="quickLoad('TCS.NS')">TCS</button>
+      <button class="chip" onclick="quickLoad('HDFCBANK.NS')">HDFCBANK</button>
+      <button class="chip" onclick="quickLoad('INFY.NS')">INFOSYS</button>
+      <button class="chip" onclick="quickLoad('WIPRO.NS')">WIPRO</button>
+      <button class="chip" onclick="quickLoad('ICICIBANK.NS')">ICICIBANK</button>
+      <button class="chip" onclick="quickLoad('SBIN.NS')">SBI</button>
+      <button class="chip" onclick="quickLoad('TATAMOTORS.NS')">TATAMOTORS</button>
+    </div>
+  </div>
+
+  <!-- Status Bar -->
+  <div id="status-bar"></div>
+
+  <!-- Main Content -->
+  <main>
+    <!-- Empty state -->
+    <div id="empty-state" class="empty-state">
+      <div class="empty-icon">&#128200;</div>
+      <div class="empty-title">Select a stock to begin</div>
+      <div class="empty-sub">Enter an NSE/BSE symbol above and click Analyse &#8594;</div>
+    </div>
+
+    <!-- Loading state -->
+    <div id="loading-state" class="empty-state" style="display:none">
+      <div class="spinner"></div>
+      <div class="empty-title">Fetching market data&#8230;</div>
+      <div class="empty-sub" id="loading-sub">Connecting to Yahoo Finance</div>
+    </div>
+
+    <!-- Results -->
+    <div id="results">
+
+      <!-- Stats row -->
+      <div class="stats-row" id="statsRow"></div>
+
+      <!-- Chart -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title" id="chartTitle">Price History</div>
+          <div class="legend">
+            <div class="leg-item"><div class="leg-dot" style="background:#1a1a1a"></div> Close</div>
+            <div class="leg-item"><div class="leg-dot" style="background:#1a6fb5"></div> SMA-20</div>
+            <div class="leg-item"><div class="leg-dot" style="background:#9b2d8a"></div> EMA-20</div>
+            <div class="leg-item"><div class="leg-dot" style="background:#1a7a4a"></div> Linear Reg</div>
+            <div class="leg-item"><div class="leg-dot" style="background:#ff6b00;border-radius:50%"></div> Forecast</div>
+          </div>
+        </div>
+        <div class="chart-body">
+          <div class="model-tabs">
+            <button class="mtab active" onclick="setModel('all', this)">All Models</button>
+            <button class="mtab" onclick="setModel('sma', this)">SMA Only</button>
+            <button class="mtab" onclick="setModel('ema', this)">EMA Only</button>
+            <button class="mtab" onclick="setModel('lr', this)">Linear Reg</button>
+          </div>
+          <div class="chart-wrap"><canvas id="mainChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Forecast tables -->
+      <div class="pred-card">
+        <div class="pred-header">
+          <div class="pred-title">Model Forecasts</div>
+          <span class="pred-badge" id="forecastBadge">Next 15 days</span>
+        </div>
+        <div class="pred-grid">
+          <div class="pred-model">
+            <div class="pred-model-name">
+              <div class="pred-model-dot" style="background:#1a6fb5"></div>
+              Simple Moving Average
+            </div>
+            <table class="pred-table">
+              <thead><tr><th>Date</th><th>Price (&#8377;)</th></tr></thead>
+              <tbody id="smaForecastBody"></tbody>
+            </table>
+          </div>
+          <div class="pred-model">
+            <div class="pred-model-name">
+              <div class="pred-model-dot" style="background:#9b2d8a"></div>
+              Exponential Moving Avg
+            </div>
+            <table class="pred-table">
+              <thead><tr><th>Date</th><th>Price (&#8377;)</th></tr></thead>
+              <tbody id="emaForecastBody"></tbody>
+            </table>
+          </div>
+          <div class="pred-model">
+            <div class="pred-model-name">
+              <div class="pred-model-dot" style="background:#1a7a4a"></div>
+              Linear Regression
+            </div>
+            <table class="pred-table">
+              <thead><tr><th>Date</th><th>Price (&#8377;)</th></tr></thead>
+              <tbody id="lrForecastBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Historical data table -->
+      <div class="table-card">
+        <div class="table-header">
+          <div class="table-title">Historical Data</div>
+          <div style="font-family:'DM Mono',monospace;font-size:0.72rem;color:#8a8070" id="tableSubtitle"></div>
+        </div>
+        <div class="table-scroll">
+          <table class="hist">
+            <thead>
+              <tr>
+                <th>Date</th><th>Open</th><th>High</th><th>Low</th>
+                <th>Close</th><th>Volume</th><th>SMA-20</th><th>EMA-20</th><th>Change</th>
+              </tr>
+            </thead>
+            <tbody id="histBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div><!-- /results -->
+  </main>
+
+  <script src="bazaar-script.js"></script>
+</body>
+</html>
